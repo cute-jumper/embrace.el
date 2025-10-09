@@ -415,7 +415,7 @@
 
 ;;; Code:
 
-(require 'expand-region)
+(require 'thingatpt)
 (require 'cl-lib)
 (require 'font-lock)
 
@@ -426,6 +426,9 @@
 
 (defvar embrace-show-help-p t
   "Whether we need to show the help buffer or not.")
+
+(defvar embrace-use-expand-region nil
+  "Whether we use `expand-region' for get region and semantic-units.")
 
 ;; faces
 (defface embrace-help-key-face
@@ -450,20 +453,122 @@
   "Face for mark functions."
   :group 'embrace)
 
+(when embrace-use-expand-region
+  (unless (ignore-errors (require 'expand-region))
+    (progn
+      (user-error "`expand-region' Not Found")
+      (setq embrace-use-expand-region nil))))
+
 (cl-defstruct embrace-pair-struct
   key left right left-regexp right-regexp read-function help auto-newline)
 
-(defvar embrace-semantic-units-alist '((?w . er/mark-word)
-                                       (?s . er/mark-symbol)
-                                       (?d . er/mark-defun)
-                                       (?P . er/mark-inside-pairs)
-                                       (?p . er/mark-outside-pairs)
-                                       (?Q . er/mark-inside-quotes)
-                                       (?q . er/mark-outside-quotes)
-                                       (?. . er/mark-sentence)
-                                       (?h . er/mark-paragraph))
+(defvar embrace-semantic-units-alist
+  (if embrace-use-expand-region
+      '((?w . er/mark-word)
+        (?s . er/mark-symbol)
+        (?d . er/mark-defun)
+        (?P . er/mark-inside-pairs)
+        (?p . er/mark-outside-pairs)
+        (?Q . er/mark-inside-quotes)
+        (?q . er/mark-outside-quotes)
+        (?. . er/mark-sentence)
+        (?h . er/mark-paragraph))
+    '((?w . embrace--mark-word)
+      (?s . embrace--mark-symbol)
+      (?d . embrace--mark-defun)
+      (?P . embrace--mark-inside-pairs)
+      (?p . embrace--mark-outside-pairs)
+      (?Q . embrace--mark-inside-quotes)
+      (?q . embrace--mark-outside-quotes)
+      (?. . embrace--mark-sentence)
+      (?h . embrace--mark-paragraph)))
   "Key to mark function mapping.")
 (make-variable-buffer-local 'embrace-semantic-units-alist)
+
+;; ----------------------------------------- ;;
+;; Mark region function based on `thingatpt' ;;
+;; ----------------------------------------- ;;
+(defun embrace--mark-thing (thing)
+  "Mark THING around or in front of point."
+  (end-of-thing thing)
+  (skip-chars-backward " \t\n")
+  (set-mark (point))
+  (beginning-of-thing thing)
+  (skip-chars-forward " \t\n"))
+
+(defun embrace--mark-word ()
+  "Mark word around or in front of point."
+  (embrace--mark-thing 'word))
+
+(defun embrace--mark-symbol ()
+  "Mark symbol around or in front of point."
+  (embrace--mark-thing 'symbol))
+
+(defun embrace--mark-defun ()
+  "Mark defun around or in front of point."
+  (embrace--mark-thing 'defun))
+
+(defun embrace--mark-sentence ()
+  "Mark sentence around or in front of point."
+  (embrace--mark-thing 'sentence))
+
+(defun embrace--mark-paragraph ()
+  "Mark paragraph around or in front of point."
+  (embrace--mark-thing 'paragraph))
+
+(defun embrace--mark-inside-quotes ()
+  "Mark the inside of the current string, not including the quotations."
+  (let ((syntax-pos (syntax-ppss)))
+    (when (nth 3 syntax-pos) ;; current point inside string
+      (goto-char (nth 8 syntax-pos))
+      (set-mark (save-excursion
+                  (forward-sexp)
+                  (backward-char)
+                  (point)))
+      (forward-char))))
+
+(defun embrace--mark-outside-quotes ()
+ "Mark the current string, including the quotations."
+  (let ((syntax-pos (syntax-ppss)))
+    (if (nth 3 syntax-pos) ;; current point inside string
+        (goto-char (nth 8 syntax-pos))
+      (when (looking-back "\\s\"" (line-beginning-position)) ;; current point at the end of the string
+        (backward-char)
+        (goto-char (nth 8 (syntax-ppss)))))
+     (when (looking-at "\\s\"")
+      (set-mark (save-excursion
+                  (forward-sexp)
+                  (point))))))
+
+(defun embrace--mark-inside-pairs ()
+  "Mark inside pairs, not including the pairs."
+  (let ((syntax-pos (syntax-ppss)))
+    (when (> (car syntax-pos) 0) ;; current point inside pairs
+      (goto-char (nth 1 syntax-pos))
+      (set-mark (save-excursion
+                  (forward-list)
+                  (backward-char)
+                  (skip-chars-backward " \t\n")
+                  (point)))
+      (forward-char)
+      (skip-chars-forward " \t\n"))))
+
+(defun embrace--mark-outside-pairs ()
+  "Mark outside pairs, including the pairs."
+  (let ((syntax-pos (syntax-ppss)))
+    (cond
+     ((> (car syntax-pos) 0) ;; current point inside pairs
+      (goto-char (nth 1 syntax-pos)))
+     ((looking-at "\\s(") ;; current point at the beginning of a open pair
+      nil)
+     ((looking-back "\\s)+\\=" (line-beginning-position))  ;; current point at the end of a close pair
+      (ignore-errors (backward-list)))
+     (t
+      (skip-chars-forward " \t\n")))
+    (when (looking-at "\\s(")
+      (set-mark (save-excursion
+                  (forward-list)
+                  (point))))))
 
 (defvar embrace--pairs-list nil)
 
@@ -767,7 +872,7 @@
           (cons (mark) (point)))))))
 
 (defun embrace--get-region-overlay (open close)
-  (let ((bounds (or (embrace--expand-region-research open close)
+  (let ((bounds (or (and embrace-use-expand-region (embrace--expand-region-research open close))
                     (embrace--fallback-re-search open close))))
     (when bounds
       (make-overlay (car bounds) (cdr bounds) nil nil t))))

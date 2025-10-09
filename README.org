@@ -3,14 +3,14 @@
 [[http://melpa.org/#/embrace][file:http://melpa.org/packages/embrace-badge.svg]]
 [[http://stable.melpa.org/#/embrace][file:http://stable.melpa.org/packages/embrace-badge.svg]]
 
-Add/Change/Delete pairs based on [[https://github.com/magnars/expand-region.el][expand-region]].
+Add/Change/Delete pairs based (optionally) on [[https://github.com/magnars/expand-region.el][expand-region]].
 
 For =evil-surround= integration, see [[https://github.com/cute-jumper/evil-embrace.el][evil-embrace]].
 
 * Overview
 This package is heavily inspired by [[https://github.com/timcharper/evil-surround][evil-surround]] (which is a port of the vim
 plugin [[https://github.com/tpope/vim-surround][surround.vim]]). But instead of using =evil= and its text objects, this
-package relies on another excellent package [[https://github.com/magnars/expand-region.el][expand-region]].
+package relies (optionally) on another excellent package [[https://github.com/magnars/expand-region.el][expand-region]].
 
 For Emacs users who don't like =evil= and thus don't use =evil-surround=,
 =embrace= provides similar commands that can be found in =evil-surround=. =Evil=
@@ -118,7 +118,7 @@ doesn't work on many custom pairs?)
 ** =embrace-add=
    This command is similar to =evil-surround='s =ys= command. We need to enter a
    key for the semantic unit to which we want to add a surrounding pair. The
-   semantic unit is marked by the functions provided by =expand-region=.
+   semantic unit is marked by the functions provided by =expand-region= or =thingatpt=.
 
    Here is the default mapping:
    | key | mark function          |
@@ -139,6 +139,9 @@ doesn't work on many custom pairs?)
 
 
 * Customization
+** Using Semantic Units Based On Thingatpt
+   You can modify the variable =embrace-use-expand-region= to =nil= and =embrace= will use =thingatpt= for semantic units note that
+
 ** Adding More Semantic Units
    You can modify the variable =embrace-semantic-units-alist= and note that
    this variable is buffer-local so it is better to change the value in a hook:
@@ -236,8 +239,8 @@ doesn't work on many custom pairs?)
   From the previous example, you can see that =embrace= actually replicates all
   the funcionalities provided in =evil-surround= and it can even do more than
   =evil-surround=. Actually, they are quite different. Since =embrace= uses
-  =expand-region= behind the scene, you can expect it to work as long as
-  =expand-region= works. Unlike =evil-surround=, which is restricted to the
+  =expand-region= or =thingatpt= behind the scene, you can expect it to work as long as
+  =expand-region= and =thingatpt= works. Unlike =evil-surround=, which is restricted to the
   pre-defined text objects, =embrace= can define nearly arbitrary surrounding
   pairs and three core commands always work. On the contratry, you get nearly no
   customization in =evil-surround=: custom pairs don't work in =cs= or =ds= if
