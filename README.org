@@ -145,6 +145,14 @@ doesn't work on many custom pairs?)
 ** Adding More Semantic Units
    You can modify the variable =embrace-semantic-units-alist= and note that
    this variable is buffer-local so it is better to change the value in a hook:
+
+   With =thingatpt=:
+   : (defun embrace--mark-email () (embrace--mark-thing 'email))
+   : (add-hook 'text-mode-hook
+   :     (lambda ()
+   :        (add-to-list 'embrace-semantic-units-alist '(?e . embrace--mark-email))))
+
+   Or with =expand-region=:
    : (add-hook 'text-mode-hook
    :     (lambda ()
    :        (add-to-list 'embrace-semantic-units-alist '(?e . er/mark-email))))

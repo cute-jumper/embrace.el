@@ -3,7 +3,7 @@
 ;; Copyright (C) 2016  Junpeng Qiu
 
 ;; Author: Junpeng Qiu <qjpchmail@gmail.com>
-;; Package-Requires: ((cl-lib "0.5") (expand-region "0.10.0"))
+;; Package-Requires: ((cl-lib "0.5"))
 ;; Keywords: extensions
 
 ;; This program is free software; you can redistribute it and/or modify
@@ -50,12 +50,10 @@
 ;; 6 Related Packages
 
 
-;; Add/Change/Delete pairs based on [expand-region].
+;; Add/Change/Delete pairs.
 
 ;; For `evil-surround' integration, see [evil-embrace].
 
-
-;; [expand-region] https://github.com/magnars/expand-region.el
 
 ;; [evil-embrace] https://github.com/cute-jumper/evil-embrace.el
 
@@ -65,8 +63,7 @@
 
 ;;   This package is heavily inspired by [evil-surround] (which is a port
 ;;   of the vim plugin [surround.vim]). But instead of using `evil' and its
-;;   text objects, this package relies on another excellent package
-;;   [expand-region].
+;;   text objects.
 
 ;;   For Emacs users who don't like `evil' and thus don't use
 ;;   `evil-surround', `embrace' provides similar commands that can be found
@@ -79,8 +76,6 @@
 ;; [evil-surround] https://github.com/timcharper/evil-surround
 
 ;; [surround.vim] https://github.com/tpope/vim-surround
-
-;; [expand-region] https://github.com/magnars/expand-region.el
 
 
 ;; 2 Usage
@@ -211,7 +206,7 @@
 ;;   This command is similar to `evil-surround''s `ys' command. We need to
 ;;   enter a key for the semantic unit to which we want to add a
 ;;   surrounding pair. The semantic unit is marked by the functions
-;;   provided by `expand-region'.
+;;   provided by `thingatpt' or `expand-region'.
 
 ;;   Here is the default mapping:
 ;;    key  mark function
@@ -240,6 +235,16 @@
 ;;   You can modify the variable `embrace-semantic-units-alist' and note
 ;;   that this variable is buffer-local so it is better to change the value
 ;;   in a hook:
+;;
+;;   With `thingatpt':
+;;   ,----
+;;   | (defun embrace--mark-email () (embrace--mark-thing 'email))
+;;   | (add-hook 'text-mode-hook
+;;   |     (lambda ()
+;;   |        (add-to-list 'embrace-semantic-units-alist '(?e . embrace--mark-email))))
+;;   `----
+;;
+;;   Or with `expand-region':
 ;;   ,----
 ;;   | (add-hook 'text-mode-hook
 ;;   |     (lambda ()
@@ -363,8 +368,8 @@
 ;;   From the previous example, you can see that `embrace' actually
 ;;   replicates all the funcionalities provided in `evil-surround' and it
 ;;   can even do more than `evil-surround'. Actually, they are quite
-;;   different. Since `embrace' uses `expand-region' behind the scene, you
-;;   can expect it to work as long as `expand-region' works. Unlike
+;;   different. Since `embrace' uses `thingatpt' or `expand-region' behind the scene, you
+;;   can expect it to work as long as `thingatpt' or `expand-region' works. Unlike
 ;;   `evil-surround', which is restricted to the pre-defined text objects,
 ;;   `embrace' can define nearly arbitrary surrounding pairs and three core
 ;;   commands always work. On the contratry, you get nearly no
@@ -420,7 +425,7 @@
 (require 'font-lock)
 
 (defgroup embrace nil
-  "Add/Change/Delete pairs based on `expand-region'."
+  "Add/Change/Delete pairs based (optional) on `expand-region'."
   :group 'editing
   :prefix "embrace-")
 
