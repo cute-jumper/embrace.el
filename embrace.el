@@ -3,7 +3,7 @@
 ;; Copyright (C) 2016  Junpeng Qiu
 
 ;; Author: Junpeng Qiu <qjpchmail@gmail.com>
-;; Package-Requires: ((cl-lib "0.5") (expand-region "0.10.0"))
+;; Package-Requires: ((cl-lib "0.5"))
 ;; Keywords: extensions
 
 ;; This program is free software; you can redistribute it and/or modify
@@ -50,12 +50,10 @@
 ;; 6 Related Packages
 
 
-;; Add/Change/Delete pairs based on [expand-region].
+;; Add/Change/Delete pairs.
 
 ;; For `evil-surround' integration, see [evil-embrace].
 
-
-;; [expand-region] https://github.com/magnars/expand-region.el
 
 ;; [evil-embrace] https://github.com/cute-jumper/evil-embrace.el
 
@@ -65,8 +63,7 @@
 
 ;;   This package is heavily inspired by [evil-surround] (which is a port
 ;;   of the vim plugin [surround.vim]). But instead of using `evil' and its
-;;   text objects, this package relies on another excellent package
-;;   [expand-region].
+;;   text objects.
 
 ;;   For Emacs users who don't like `evil' and thus don't use
 ;;   `evil-surround', `embrace' provides similar commands that can be found
@@ -79,8 +76,6 @@
 ;; [evil-surround] https://github.com/timcharper/evil-surround
 
 ;; [surround.vim] https://github.com/tpope/vim-surround
-
-;; [expand-region] https://github.com/magnars/expand-region.el
 
 
 ;; 2 Usage
@@ -211,7 +206,7 @@
 ;;   This command is similar to `evil-surround''s `ys' command. We need to
 ;;   enter a key for the semantic unit to which we want to add a
 ;;   surrounding pair. The semantic unit is marked by the functions
-;;   provided by `expand-region'.
+;;   provided by `thingatpt' or `expand-region'.
 
 ;;   Here is the default mapping:
 ;;    key  mark function
@@ -240,6 +235,16 @@
 ;;   You can modify the variable `embrace-semantic-units-alist' and note
 ;;   that this variable is buffer-local so it is better to change the value
 ;;   in a hook:
+;;
+;;   With `thingatpt':
+;;   ,----
+;;   | (defun embrace--mark-email () (embrace--mark-thing 'email))
+;;   | (add-hook 'text-mode-hook
+;;   |     (lambda ()
+;;   |        (add-to-list 'embrace-semantic-units-alist '(?e . embrace--mark-email))))
+;;   `----
+;;
+;;   Or with `expand-region':
 ;;   ,----
 ;;   | (add-hook 'text-mode-hook
 ;;   |     (lambda ()
@@ -363,8 +368,8 @@
 ;;   From the previous example, you can see that `embrace' actually
 ;;   replicates all the funcionalities provided in `evil-surround' and it
 ;;   can even do more than `evil-surround'. Actually, they are quite
-;;   different. Since `embrace' uses `expand-region' behind the scene, you
-;;   can expect it to work as long as `expand-region' works. Unlike
+;;   different. Since `embrace' uses `thingatpt' or `expand-region' behind the scene, you
+;;   can expect it to work as long as `thingatpt' or `expand-region' works. Unlike
 ;;   `evil-surround', which is restricted to the pre-defined text objects,
 ;;   `embrace' can define nearly arbitrary surrounding pairs and three core
 ;;   commands always work. On the contratry, you get nearly no
@@ -415,17 +420,20 @@
 
 ;;; Code:
 
-(require 'expand-region)
+(require 'thingatpt)
 (require 'cl-lib)
 (require 'font-lock)
 
 (defgroup embrace nil
-  "Add/Change/Delete pairs based on `expand-region'."
+  "Add/Change/Delete pairs based (optional) on `expand-region'."
   :group 'editing
   :prefix "embrace-")
 
 (defvar embrace-show-help-p t
   "Whether we need to show the help buffer or not.")
+
+(defvar embrace-use-expand-region nil
+  "Whether we use `expand-region' for get region and semantic-units.")
 
 ;; faces
 (defface embrace-help-key-face
@@ -450,20 +458,122 @@
   "Face for mark functions."
   :group 'embrace)
 
+(when embrace-use-expand-region
+  (unless (ignore-errors (require 'expand-region))
+    (progn
+      (user-error "`expand-region' Not Found")
+      (setq embrace-use-expand-region nil))))
+
 (cl-defstruct embrace-pair-struct
   key left right left-regexp right-regexp read-function help auto-newline)
 
-(defvar embrace-semantic-units-alist '((?w . er/mark-word)
-                                       (?s . er/mark-symbol)
-                                       (?d . er/mark-defun)
-                                       (?P . er/mark-inside-pairs)
-                                       (?p . er/mark-outside-pairs)
-                                       (?Q . er/mark-inside-quotes)
-                                       (?q . er/mark-outside-quotes)
-                                       (?. . er/mark-sentence)
-                                       (?h . er/mark-paragraph))
+(defvar embrace-semantic-units-alist
+  (if embrace-use-expand-region
+      '((?w . er/mark-word)
+        (?s . er/mark-symbol)
+        (?d . er/mark-defun)
+        (?P . er/mark-inside-pairs)
+        (?p . er/mark-outside-pairs)
+        (?Q . er/mark-inside-quotes)
+        (?q . er/mark-outside-quotes)
+        (?. . er/mark-sentence)
+        (?h . er/mark-paragraph))
+    '((?w . embrace--mark-word)
+      (?s . embrace--mark-symbol)
+      (?d . embrace--mark-defun)
+      (?P . embrace--mark-inside-pairs)
+      (?p . embrace--mark-outside-pairs)
+      (?Q . embrace--mark-inside-quotes)
+      (?q . embrace--mark-outside-quotes)
+      (?. . embrace--mark-sentence)
+      (?h . embrace--mark-paragraph)))
   "Key to mark function mapping.")
 (make-variable-buffer-local 'embrace-semantic-units-alist)
+
+;; ----------------------------------------- ;;
+;; Mark region function based on `thingatpt' ;;
+;; ----------------------------------------- ;;
+(defun embrace--mark-thing (thing)
+  "Mark THING around or in front of point."
+  (end-of-thing thing)
+  (skip-chars-backward " \t\n")
+  (set-mark (point))
+  (beginning-of-thing thing)
+  (skip-chars-forward " \t\n"))
+
+(defun embrace--mark-word ()
+  "Mark word around or in front of point."
+  (embrace--mark-thing 'word))
+
+(defun embrace--mark-symbol ()
+  "Mark symbol around or in front of point."
+  (embrace--mark-thing 'symbol))
+
+(defun embrace--mark-defun ()
+  "Mark defun around or in front of point."
+  (embrace--mark-thing 'defun))
+
+(defun embrace--mark-sentence ()
+  "Mark sentence around or in front of point."
+  (embrace--mark-thing 'sentence))
+
+(defun embrace--mark-paragraph ()
+  "Mark paragraph around or in front of point."
+  (embrace--mark-thing 'paragraph))
+
+(defun embrace--mark-inside-quotes ()
+  "Mark the inside of the current string, not including the quotations."
+  (let ((syntax-pos (syntax-ppss)))
+    (when (nth 3 syntax-pos) ;; current point inside string
+      (goto-char (nth 8 syntax-pos))
+      (set-mark (save-excursion
+                  (forward-sexp)
+                  (backward-char)
+                  (point)))
+      (forward-char))))
+
+(defun embrace--mark-outside-quotes ()
+ "Mark the current string, including the quotations."
+  (let ((syntax-pos (syntax-ppss)))
+    (if (nth 3 syntax-pos) ;; current point inside string
+        (goto-char (nth 8 syntax-pos))
+      (when (looking-back "\\s\"" (line-beginning-position)) ;; current point at the end of the string
+        (backward-char)
+        (goto-char (nth 8 (syntax-ppss)))))
+     (when (looking-at "\\s\"")
+      (set-mark (save-excursion
+                  (forward-sexp)
+                  (point))))))
+
+(defun embrace--mark-inside-pairs ()
+  "Mark inside pairs, not including the pairs."
+  (let ((syntax-pos (syntax-ppss)))
+    (when (> (car syntax-pos) 0) ;; current point inside pairs
+      (goto-char (nth 1 syntax-pos))
+      (set-mark (save-excursion
+                  (forward-list)
+                  (backward-char)
+                  (skip-chars-backward " \t\n")
+                  (point)))
+      (forward-char)
+      (skip-chars-forward " \t\n"))))
+
+(defun embrace--mark-outside-pairs ()
+  "Mark outside pairs, including the pairs."
+  (let ((syntax-pos (syntax-ppss)))
+    (cond
+     ((> (car syntax-pos) 0) ;; current point inside pairs
+      (goto-char (nth 1 syntax-pos)))
+     ((looking-at "\\s(") ;; current point at the beginning of a open pair
+      nil)
+     ((looking-back "\\s)+\\=" (line-beginning-position))  ;; current point at the end of a close pair
+      (ignore-errors (backward-list)))
+     (t
+      (skip-chars-forward " \t\n")))
+    (when (looking-at "\\s(")
+      (set-mark (save-excursion
+                  (forward-list)
+                  (point))))))
 
 (defvar embrace--pairs-list nil)
 
@@ -767,7 +877,7 @@
           (cons (mark) (point)))))))
 
 (defun embrace--get-region-overlay (open close)
-  (let ((bounds (or (embrace--expand-region-research open close)
+  (let ((bounds (or (and embrace-use-expand-region (embrace--expand-region-research open close))
                     (embrace--fallback-re-search open close))))
     (when bounds
       (make-overlay (car bounds) (cdr bounds) nil nil t))))
