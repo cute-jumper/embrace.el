@@ -3,6 +3,7 @@
 ;; Copyright (C) 2016  Junpeng Qiu
 
 ;; Author: Junpeng Qiu <qjpchmail@gmail.com>
+;; Version: 0.1.4
 ;; Package-Requires: ((cl-lib "0.5") (expand-region "0.10.0"))
 ;; Keywords: extensions
 
